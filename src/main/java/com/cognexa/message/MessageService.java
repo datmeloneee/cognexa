@@ -5,7 +5,6 @@ import com.cognexa.dataaccess.entity.CommunityRole;
 import com.cognexa.dataaccess.entity.MessageEntity;
 import com.cognexa.dataaccess.repository.ChannelRepository;
 import com.cognexa.dataaccess.repository.MessageRepository;
-import com.cognexa.message.dto.EditMessageRequest;
 import com.cognexa.message.dto.MessageDto;
 import com.cognexa.message.dto.MessagePageDto;
 import com.cognexa.message.dto.PostMessageRequest;
@@ -72,18 +71,6 @@ public class MessageService {
         List<MessageDto> items = rows.stream().limit(size).map(MessageDto::from).toList();
         UUID nextCursor = hasMore ? items.getLast().id() : null;
         return new MessagePageDto(items, nextCursor);
-    }
-
-    /** Править своё сообщение может только автор. */
-    @Transactional
-    public MessageDto edit(UUID userId, UUID messageId, EditMessageRequest request) {
-        MessageEntity message = findActive(messageId);
-        access.requireMember(userId, communityIdOf(message.getChannelId()));
-        if (!message.getAuthorId().equals(userId)) {
-            throw ApiException.forbidden();
-        }
-        message.edit(request.content().strip());
-        return MessageDto.from(message);
     }
 
     /** Удалить может автор, а также владелец, админ и модератор сообщества. */

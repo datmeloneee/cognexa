@@ -60,11 +60,6 @@ public class MessageEntity {
         this.updatedAt = now;
     }
 
-    public void edit(String newContent) {
-        this.content = newContent;
-        this.updatedAt = Instant.now();
-    }
-
     public void markDeleted() {
         Instant now = Instant.now();
         this.deletedAt = now;
