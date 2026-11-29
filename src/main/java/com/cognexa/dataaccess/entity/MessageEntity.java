@@ -1,14 +1,20 @@
 package com.cognexa.dataaccess.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
 import lombok.Getter;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "messages")
 @Getter
+@Table(name = "messages")
 public class MessageEntity {
 
     @Id
@@ -36,7 +42,9 @@ public class MessageEntity {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
-    protected MessageEntity() {}                        // нужен для Hibernate
+    /** Нужен Hibernate (он создаёт объекты при чтении из БД). */
+    protected MessageEntity() {
+    }
 
     public MessageEntity(UUID channelId, UUID authorId, String content, UUID replyToId) {
         this.channelId = channelId;
@@ -46,13 +54,24 @@ public class MessageEntity {
     }
 
     @PrePersist
-    void onCreate() { createdAt = updatedAt = Instant.now(); }
+    void onCreate() {
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
 
-    @PreUpdate
-    void onUpdate() { updatedAt = Instant.now(); }
+    public void edit(String newContent) {
+        this.content = newContent;
+        this.updatedAt = Instant.now();
+    }
 
-    public void edit(String newContent) { this.content = newContent; }
-    public void markDeleted()           { this.deletedAt = Instant.now(); }
-    public boolean isDeleted()          { return deletedAt != null; }
+    public void markDeleted() {
+        Instant now = Instant.now();
+        this.deletedAt = now;
+        this.updatedAt = now;
+    }
 
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
 }
