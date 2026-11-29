@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.PrePersist;
 import lombok.Getter;
 
 import java.time.Instant;
@@ -39,6 +40,22 @@ public class CommunityEntity {
     private Instant createdAt;
 
     protected CommunityEntity() {
+    }
+
+    public CommunityEntity(String name, String description, CommunityVisibility visibility, UUID creator) {
+        this.createdBy = creator;
+        update(name, description, visibility);
+    }
+
+    public void update(String name, String description, CommunityVisibility visibility) {
+        this.name = name.strip();
+        this.description = description == null ? null : description.strip();
+        this.visibility = visibility;
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = Instant.now();
     }
 
 }

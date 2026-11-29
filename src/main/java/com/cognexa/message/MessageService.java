@@ -1,7 +1,6 @@
 package com.cognexa.message;
 
 import com.cognexa.access.AccessService;
-import com.cognexa.dataaccess.entity.CommunityRole;
 import com.cognexa.dataaccess.entity.MessageEntity;
 import com.cognexa.dataaccess.repository.ChannelRepository;
 import com.cognexa.dataaccess.repository.MessageRepository;
@@ -77,10 +76,7 @@ public class MessageService {
     @Transactional
     public void delete(UUID userId, UUID messageId) {
         MessageEntity message = findActive(messageId);
-        CommunityRole role = access.requireMember(userId, communityIdOf(message.getChannelId()));
-        if (!message.getAuthorId().equals(userId) && !role.canModerate()) {
-            throw ApiException.forbidden();
-        }
+        access.requireCanDeleteMessage(userId, communityIdOf(message.getChannelId()), message.getAuthorId());
         message.markDeleted();
     }
 

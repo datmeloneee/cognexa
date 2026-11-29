@@ -28,4 +28,14 @@ public class CommunityMemberEntity {
     protected CommunityMemberEntity() {
     }
 
+    public CommunityMemberEntity(CommunityMemberId id, CommunityRole role) {
+        this.id = id;
+        this.role = role;
+        this.joinedAt = Instant.now();
+    }
+
+    public void changeRole(CommunityRole role) {
+        this.role = role;
+    }
+
 }

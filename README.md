@@ -124,7 +124,70 @@ and moderation checks continue to apply:
 * `DELETE /api/messages/{messageId}`: soft-delete a message as its author or a moderator.
 
 Users, communities, memberships and channels must exist before posting a message.
-Registration creates a user, but there is no community/channel management API yet.
+Communities and memberships can be managed through the API below. Channel management
+is not implemented yet.
+
+## Communities and access control
+
+All endpoints require JWT authentication; every modifying request also requires CSRF.
+Creating a community atomically adds its creator as OWNER. The immutable `createdBy`
+field records the original creator; current ownership is determined by the OWNER membership.
+
+| Action | Nonmember | MEMBER | MODERATOR | ADMIN | OWNER |
+| --- | --- | --- | --- | --- | --- |
+| Read PUBLIC community and messages | Yes | Yes | Yes | Yes | Yes |
+| Read PRIVATE community and messages | No (404) | Yes | Yes | Yes | Yes |
+| Post messages / list members | No | Yes | Yes | Yes | Yes |
+| Delete another user's messages | No | No | Yes | Yes | Yes |
+| Change name, description, visibility | No | No | No | Yes | Yes |
+| Add/remove members, assign MEMBER/MODERATOR | No | No | No | Yes* | Yes |
+| Assign/remove ADMIN | No | No | No | No | Yes |
+| Transfer ownership / delete community | No | No | No | No | Yes |
+
+*Admins cannot change/remove other admins or the owner. An owner cannot be removed or
+demoted via membership endpoints. Ownership is transferred to an existing active member
+in one transaction; the previous owner becomes ADMIN. An owner must transfer ownership
+before leaving, or delete the community. All membership/ownership mutations lock the
+community row to serialize concurrent operations. `AccessService` is the common policy
+used by both community and message services; a global user ADMIN role does not bypass it.
+
+PUBLIC communities allow self-joining as MEMBER. PRIVATE communities require a manager
+to add the user directly. There is no invitation/approval or ban system. A removed user
+can rejoin a PUBLIC community. PRIVATE communities are excluded from outsiders' lists
+and return 404 to outsiders on reads and modifications. Public nonmembers receive 403
+for operations that require membership. Lists contain at most 100 items per page.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/communities` | Create; creator becomes OWNER |
+| GET | `/api/communities?page=0&size=50` | List PUBLIC and own PRIVATE communities |
+| GET | `/api/communities/{id}` | Read community |
+| PUT | `/api/communities/{id}` | Replace name, description and visibility |
+| DELETE | `/api/communities/{id}` | Delete community and dependent data via PostgreSQL cascades |
+| GET | `/api/communities/{id}/permissions` | Get own role and allowed actions |
+| GET | `/api/communities/{id}/members?page=0&size=50` | List memberships (members only) |
+| POST | `/api/communities/{id}/join` | Join PUBLIC community; repeated join preserves role |
+| POST | `/api/communities/{id}/leave` | Leave; OWNER receives 409 |
+| POST | `/api/communities/{id}/members` | Add existing active user with a permitted role |
+| PATCH | `/api/communities/{id}/members/{userId}` | Change membership role |
+| DELETE | `/api/communities/{id}/members/{userId}` | Remove membership |
+| POST | `/api/communities/{id}/ownership` | Transfer ownership |
+
+Create/update body (`name` and `visibility` required; description can be null):
+
+```json
+{"name":"Engineering","description":"Team discussions","visibility":"PRIVATE"}
+```
+
+Add member: `{"userId":"<UUID>","role":"MEMBER"}`.
+Change role: `{"role":"MODERATOR"}`.
+Transfer ownership: `{"userId":"<UUID>"}`.
+Role OWNER can only be obtained by creating a community or through ownership transfer.
+Duplicate additions return 409. The permissions response includes `canRead`,
+`canPostMessages`, `canUpdateCommunity`, `canManageMembers`, `canModerateMessages`,
+`canDeleteCommunity`, `canTransferOwnership`, `canJoin`, `canLeave`, and own `role`
+(null for a public nonmember). `canManageMembers` is a general capability: target-role
+restrictions are still checked on every operation by the server.
 
 ## Tests
 
@@ -132,4 +195,7 @@ Run `mvn test` using Java 25. Tests use their own in-memory H2 database, do not 
 `.env`, and do not touch the development PostgreSQL. They cover password hashing,
 cookie attributes, CSRF, duplicate/invalid registration, login, logout, rejection of
 tampered/expired tokens, disabled accounts, and removal of header-based authentication.
-These tests do not validate PostgreSQL migrations or pgvector behavior.
+Community tests cover visibility filtering, role escalation, owner protection and
+transfer, self-joining/leaving, membership management, message access, input validation,
+authentication and CSRF. These tests do not validate PostgreSQL migrations, database
+cascades or pgvector behavior.
