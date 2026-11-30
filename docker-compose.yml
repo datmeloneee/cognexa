@@ -1,0 +1,13 @@
+services:
+  postgres:
+      image: pgvector/pgvector:pg18-trixie
+      container_name: cognexa_db
+      environment:
+        POSTGRES_USER: ${DB_USER}
+        POSTGRES_PASSWORD: ${DB_PASSWORD}
+        POSTGRES_DB: cognexa
+      ports:
+        - "5433:5432"
+      volumes:
+        - ./data18:/var/lib/postgresql
+      restart: unless-stopped
