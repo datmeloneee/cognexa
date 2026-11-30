@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.time.Duration;
 
-@ConfigurationProperties("app.embedding")`
+@ConfigurationProperties("app.embedding")
 public record EmbeddingProperties(boolean enabled, String accountId, String apiToken,
         @DefaultValue("@cf/qwen/qwen3-embedding-0.6b") String model,
         @DefaultValue("30s") Duration timeout, @DefaultValue("5") int maxAttempts) {
