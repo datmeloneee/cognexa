@@ -94,6 +94,10 @@ public class AccessService {
         }
     }
 
+    public void requireCanDeleteDocument(UUID userId, UUID communityId, UUID uploaderId) {
+        requireCanDeleteMessage(userId, communityId, uploaderId);
+    }
+
     public Permissions permissions(UUID userId, UUID communityId) {
         requireCanRead(userId, communityId);
         CommunityRole role = members.findRole(communityId, userId).orElse(null);

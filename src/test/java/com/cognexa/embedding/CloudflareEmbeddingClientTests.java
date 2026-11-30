@@ -88,7 +88,7 @@ class CloudflareEmbeddingClientTests {
     @Test
     void splittingPreservesUnicodeAndEntireMessage() {
         String content = "🦊Привет ".repeat(1000);
-        var parts = TextChunks.split(content);
+        var parts = new com.cognexa.chunking.ChunkingService().chunkText(content);
         assertThat(String.join("", parts)).isEqualTo(content);
         assertThat(parts).allSatisfy(part -> {
             assertThat(part.codePointCount(0, part.length())).isLessThanOrEqualTo(2000);

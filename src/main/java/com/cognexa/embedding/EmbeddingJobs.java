@@ -26,4 +26,16 @@ public class EmbeddingJobs {
         jdbc.update("DELETE FROM embedding_jobs WHERE message_id = ?", messageId);
         jdbc.update("DELETE FROM chunks WHERE message_id = ?", messageId);
     }
+
+    public void enqueueDocument(UUID documentId) {
+        jdbc.update("INSERT INTO embedding_jobs(document_id,model) VALUES (?,?) ON CONFLICT (document_id) DO NOTHING", documentId, properties.model());
+    }
+
+    public void retryDocument(UUID documentId) {
+        jdbc.update("""
+                INSERT INTO embedding_jobs(document_id,model) VALUES (?,?)
+                ON CONFLICT (document_id) DO UPDATE SET status='PENDING',attempts=0,next_attempt_at=NOW(),
+                    last_error=NULL,claim_token=NULL,locked_until=NULL
+                """, documentId, properties.model());
+    }
 }

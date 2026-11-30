@@ -200,8 +200,9 @@ Use `EMBEDDING_ENABLED=false` to stop enqueueing and background processing.
 Flyway V10 creates a durable `embedding_jobs` queue. A newly posted message and its job
 commit in the same transaction. Every 2 seconds a worker claims jobs using PostgreSQL
 `FOR UPDATE SKIP LOCKED`, then calls Cloudflare outside the transaction. Messages are
-split into non-overlapping chunks of at most 2000 Unicode code points (8000 UTF-8 bytes).
-All chunks for a message are sent in a batch. The response must contain one finite,
+split by the common `ChunkingService` into non-overlapping chunks of at most 2000
+Unicode code points (8000 UTF-8 bytes); whitespace-only chunks are skipped.
+Chunks are sent in batches of at most 20. The response must contain one finite,
 nonzero 1024-dimensional float vector per chunk, matched by its `index` field.
 
 Saving all chunks and marking the job COMPLETED are atomic. Rows in `chunks` contain
@@ -217,8 +218,8 @@ Claim tokens fence out stale workers. Soft deletion removes both the job and vec
 including while generation is disabled. Workers recheck deletion and lease ownership
 before saving, so an in-flight response cannot resurrect a deleted message's chunks.
 
-This implements **new message indexing**. It does not generate chat answers, process
-document uploads, backfill old messages, or expose semantic search. A channel must
+This implements new message and document indexing. It does not generate chat answers,
+backfill old messages, or expose semantic search. A channel must
 already exist before posting a message; channel management is not implemented yet.
 
 Inspect progress in psql:
@@ -245,6 +246,66 @@ Cloudflare documentation:
 [API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/),
 [model](https://developers.cloudflare.com/workers-ai/models/qwen3-embedding-0.6b/).
 
+## Documents
+
+Supported formats: UTF-8 TXT and Markdown, PDF with a text layer, and DOCX (body
+paragraphs and tables). Scanned PDFs need OCR, which is not implemented. Password-protected
+PDFs, malformed files, empty text and unsupported formats fail with a sanitized error code.
+Limits: 10 MiB per file, 200 PDF pages, 200,000 extracted UTF-16 characters. DOCX archives
+are limited to 1000 entries and 8 MB total decompressed data; XML DTD/external entity
+resolution is disabled. Extraction uses the file bytes, not the client-supplied MIME type.
+The extension selects a parser, which must then successfully parse the content.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/channels/{channelId}/documents` | Multipart upload, field `file`; returns 202 |
+| GET | `/api/channels/{channelId}/documents?page=0&size=50` | List metadata and processing status |
+| GET | `/api/documents/{id}` | Read metadata, status and failure code |
+| GET | `/api/documents/{id}/download` | Download the original as an attachment |
+| DELETE | `/api/documents/{id}` | Delete original, job and vectors |
+| POST | `/api/documents/{id}/retry` | Retry FAILED documents; returns 202 |
+
+JWT cookies are required. Upload/delete/retry require a CSRF header. Only community
+members can upload. Readers of the community can list and download. Deleting/retrying
+requires membership and being the uploader or an OWNER/ADMIN/MODERATOR. PRIVATE
+communities remain hidden from outsiders (404). Upload/retry returns 409 if embedding
+processing is disabled. Original filenames are sanitized and never used as filesystem paths.
+
+Browser example (after signing in; use `csrfHeaders()` from the authentication example):
+
+```javascript
+const form = new FormData();
+form.append('file', fileInput.files[0]);
+const response = await fetch(`/api/channels/${channelId}/documents`, {
+  method: 'POST', credentials: 'include', headers: await csrfHeaders(), body: form,
+});
+// Do not manually set Content-Type: the browser adds the multipart boundary.
+if (!response.ok) throw new Error(`Upload failed: ${response.status}`);
+const document = await response.json();
+// Poll GET /api/documents/{document.id} for READY or FAILED.
+```
+
+Migration V11 generalizes `embedding_jobs` with a UUID `id` and exactly one source:
+`message_id` or `document_id`. Existing message jobs are preserved. Original bytes are
+stored in `document_contents.content` (BYTEA), transactionally with metadata and the job.
+No filesystem/object store is required. This is suitable for the current bounded uploads;
+large-scale storage can later move behind the document storage interface.
+
+The worker extracts text with `DocumentTextExtractor`, calls `ChunkingService.chunkDocument`,
+then obtains embeddings in batches. Leases are renewed between requests, allowing large
+documents to take longer than two minutes without duplicate ownership. All vectors and
+the READY status commit together. Document chunks use `document_id`, with `message_id`
+null; the pgvector representation remains VECTOR(1024). Transient failures return the
+document to UPLOADED while awaiting retries; exhausted/permanent failures set FAILED.
+Deleting a document cascades through bytes, jobs, chunks and AI source references.
+Completion and failure paths lock the source before the job to coordinate with deletion.
+
+```sql
+SELECT id, filename, status, error_message, processed_at FROM documents;
+SELECT document_id, chunk_index, vector_dims(embedding), embedding_model
+FROM chunks WHERE document_id IS NOT NULL;
+```
+
 ## Tests
 
 Run `mvn test` using Java 25. Tests use their own in-memory H2 database, do not read
@@ -263,3 +324,6 @@ create a disposable PostgreSQL with pgvector and database/user `embedding_test`,
 `EMBEDDING_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:<port>/embedding_test` for `mvn test`.
 These tests truncate the disposable database; never point them at development data.
 Without that variable the PostgreSQL tests are skipped. Tests do not call Cloudflare.
+Document tests additionally cover PDF/DOCX/UTF-8 extraction, XXE rejection, size/text
+limits, multipart CSRF and visibility, multi-batch persistence, transactional upload,
+manual retry and deletion while a request is in flight.
