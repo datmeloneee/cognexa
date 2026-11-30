@@ -39,7 +39,7 @@ public class AccessService {
     }
 
     /**
-     * Писать, править и удалять может только участник. Возвращает его роль.
+     * Писать и удалять может только участник. Возвращает его роль.
      * Не участнику публичного сообщества отвечаем 403 (оно ему видно), закрытого: 404.
      */
     public CommunityRole requireMember(UUID userId, UUID communityId) {
@@ -48,5 +48,64 @@ public class AccessService {
                 community.getVisibility() == CommunityVisibility.PUBLIC
                         ? ApiException.forbidden()
                         : ApiException.notFound());
+    }
+
+    public CommunityRole requireManager(UUID userId, UUID communityId) {
+        CommunityRole role = requireMember(userId, communityId);
+        if (role != CommunityRole.OWNER && role != CommunityRole.ADMIN) {
+            throw ApiException.forbidden();
+        }
+        return role;
+    }
+
+    public void requireOwner(UUID userId, UUID communityId) {
+        if (requireMember(userId, communityId) != CommunityRole.OWNER) {
+            throw ApiException.forbidden();
+        }
+    }
+
+    public void requireCanJoin(UUID communityId) {
+        CommunityEntity community = communities.findById(communityId).orElseThrow(ApiException::notFound);
+        if (community.getVisibility() != CommunityVisibility.PUBLIC) throw ApiException.notFound();
+    }
+
+    public void requireCanLeave(UUID userId, UUID communityId) {
+        if (requireMember(userId, communityId) == CommunityRole.OWNER) {
+            throw ApiException.conflict("Transfer ownership before leaving the community");
+        }
+    }
+
+    /** Admins may manage members/moderators, but never owners or other admins. */
+    public void requireCanManageMember(UUID userId, UUID communityId,
+                                       CommunityRole targetRole, CommunityRole assignedRole) {
+        CommunityRole actor = requireManager(userId, communityId);
+        if (targetRole == CommunityRole.OWNER || assignedRole == CommunityRole.OWNER) {
+            throw ApiException.forbidden();
+        }
+        if (actor == CommunityRole.ADMIN && (targetRole == CommunityRole.ADMIN || assignedRole == CommunityRole.ADMIN)) {
+            throw ApiException.forbidden();
+        }
+    }
+
+    public void requireCanDeleteMessage(UUID userId, UUID communityId, UUID authorId) {
+        CommunityRole role = requireMember(userId, communityId);
+        if (!userId.equals(authorId) && !role.canModerate()) {
+            throw ApiException.forbidden();
+        }
+    }
+
+    public Permissions permissions(UUID userId, UUID communityId) {
+        requireCanRead(userId, communityId);
+        CommunityRole role = members.findRole(communityId, userId).orElse(null);
+        boolean owner = role == CommunityRole.OWNER;
+        boolean manager = owner || role == CommunityRole.ADMIN;
+        return new Permissions(role, true, role != null, manager, manager,
+                role != null && role.canModerate(), owner, owner, role == null, role != null && !owner);
+    }
+
+    public record Permissions(CommunityRole role, boolean canRead, boolean canPostMessages,
+                              boolean canUpdateCommunity, boolean canManageMembers, boolean canModerateMessages,
+                              boolean canDeleteCommunity, boolean canTransferOwnership,
+                              boolean canJoin, boolean canLeave) {
     }
 }
