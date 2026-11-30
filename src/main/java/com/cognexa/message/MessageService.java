@@ -1,6 +1,7 @@
 package com.cognexa.message;
 
 import com.cognexa.access.AccessService;
+import com.cognexa.embedding.EmbeddingJobs;
 import com.cognexa.dataaccess.entity.MessageEntity;
 import com.cognexa.dataaccess.repository.ChannelRepository;
 import com.cognexa.dataaccess.repository.MessageRepository;
@@ -24,11 +25,13 @@ public class MessageService {
     private final MessageRepository messages;
     private final ChannelRepository channels;
     private final AccessService access;
+    private final EmbeddingJobs embeddingJobs;
 
-    public MessageService(MessageRepository messages, ChannelRepository channels, AccessService access) {
+    public MessageService(MessageRepository messages, ChannelRepository channels, AccessService access, EmbeddingJobs embeddingJobs) {
         this.messages = messages;
         this.channels = channels;
         this.access = access;
+        this.embeddingJobs = embeddingJobs;
     }
 
     @Transactional
@@ -45,7 +48,8 @@ public class MessageService {
             }
         }
 
-        MessageEntity saved = messages.save(new MessageEntity(channelId, userId, request.content().strip(), replyToId));
+        MessageEntity saved = messages.saveAndFlush(new MessageEntity(channelId, userId, request.content().strip(), replyToId));
+        embeddingJobs.enqueue(saved.getId());
         return MessageDto.from(saved);
     }
 
@@ -78,6 +82,8 @@ public class MessageService {
         MessageEntity message = findActive(messageId);
         access.requireCanDeleteMessage(userId, communityIdOf(message.getChannelId()), message.getAuthorId());
         message.markDeleted();
+        messages.flush();
+        embeddingJobs.remove(messageId);
     }
 
     private MessageEntity findActive(UUID messageId) {

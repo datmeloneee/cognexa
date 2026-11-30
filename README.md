@@ -189,6 +189,62 @@ Duplicate additions return 409. The permissions response includes `canRead`,
 (null for a public nonmember). `canManageMembers` is a general capability: target-role
 restrictions are still checked on every operation by the server.
 
+## Message embeddings (Cloudflare Workers AI)
+
+Set `ACCOUNT_ID` and `API_TOKEN` in `.env`. The token needs Workers AI access.
+The server uses Cloudflare's OpenAI-compatible `/ai/v1/embeddings` endpoint with
+`@cf/qwen/qwen3-embedding-0.6b`. Credentials and provider response bodies are not logged.
+Missing credentials with embeddings enabled cause a startup failure.
+Use `EMBEDDING_ENABLED=false` to stop enqueueing and background processing.
+
+Flyway V10 creates a durable `embedding_jobs` queue. A newly posted message and its job
+commit in the same transaction. Every 2 seconds a worker claims jobs using PostgreSQL
+`FOR UPDATE SKIP LOCKED`, then calls Cloudflare outside the transaction. Messages are
+split into non-overlapping chunks of at most 2000 Unicode code points (8000 UTF-8 bytes).
+All chunks for a message are sent in a batch. The response must contain one finite,
+nonzero 1024-dimensional float vector per chunk, matched by its `index` field.
+
+Saving all chunks and marking the job COMPLETED are atomic. Rows in `chunks` contain
+`message_id`, `channel_id`, zero-based `chunk_index`, source `content`, `embedding` as
+PostgreSQL **VECTOR(1024)**, `embedding_model` and JSONB metadata identifying Cloudflare.
+The existing HNSW cosine index applies. `document_id` and `token_count` stay null:
+batch token usage cannot reliably be assigned to individual chunks.
+
+HTTP 408, 429, 5xx, network and malformed-response errors retry with exponential backoff
+(10, 20, 40, 80 seconds), up to 5 attempts. Other HTTP 4xx and invalid vector dimensions
+fail without retries. Jobs survive restarts; expired processing leases are reclaimable.
+Claim tokens fence out stale workers. Soft deletion removes both the job and vectors,
+including while generation is disabled. Workers recheck deletion and lease ownership
+before saving, so an in-flight response cannot resurrect a deleted message's chunks.
+
+This implements **new message indexing**. It does not generate chat answers, process
+document uploads, backfill old messages, or expose semantic search. A channel must
+already exist before posting a message; channel management is not implemented yet.
+
+Inspect progress in psql:
+
+```sql
+SELECT message_id, status, attempts, last_error, updated_at
+FROM embedding_jobs ORDER BY updated_at DESC LIMIT 20;
+
+SELECT message_id, chunk_index, vector_dims(embedding), embedding_model
+FROM chunks WHERE message_id IS NOT NULL ORDER BY created_at DESC LIMIT 20;
+```
+
+After fixing credentials or another permanent failure, an operator can retry failed jobs:
+
+```sql
+UPDATE embedding_jobs j
+SET status = 'PENDING', attempts = 0, next_attempt_at = NOW(), last_error = NULL,
+    claim_token = NULL, locked_until = NULL
+WHERE status = 'FAILED'
+  AND EXISTS (SELECT 1 FROM messages m WHERE m.id = j.message_id AND m.deleted_at IS NULL);
+```
+
+Cloudflare documentation:
+[API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/),
+[model](https://developers.cloudflare.com/workers-ai/models/qwen3-embedding-0.6b/).
+
 ## Tests
 
 Run `mvn test` using Java 25. Tests use their own in-memory H2 database, do not read
@@ -197,5 +253,13 @@ cookie attributes, CSRF, duplicate/invalid registration, login, logout, rejectio
 tampered/expired tokens, disabled accounts, and removal of header-based authentication.
 Community tests cover visibility filtering, role escalation, owner protection and
 transfer, self-joining/leaving, membership management, message access, input validation,
-authentication and CSRF. These tests do not validate PostgreSQL migrations, database
-cascades or pgvector behavior.
+authentication and CSRF. Embedding client tests use a local HTTP stub and check request
+format, result ordering, dimensions, error classification and Unicode splitting.
+
+Optional `EmbeddingPostgresTests` run Flyway migrations and check real pgvector storage,
+transactions, retries, deletion during HTTP calls, and stale leases. For these tests,
+create a disposable PostgreSQL with pgvector and database/user `embedding_test`, password
+`embedding_test_password`, then set
+`EMBEDDING_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:<port>/embedding_test` for `mvn test`.
+These tests truncate the disposable database; never point them at development data.
+Without that variable the PostgreSQL tests are skipped. Tests do not call Cloudflare.
