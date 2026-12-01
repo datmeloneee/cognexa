@@ -218,8 +218,8 @@ Claim tokens fence out stale workers. Soft deletion removes both the job and vec
 including while generation is disabled. Workers recheck deletion and lease ownership
 before saving, so an in-flight response cannot resurrect a deleted message's chunks.
 
-This implements new message and document indexing. It does not generate chat answers,
-backfill old messages, or expose semantic search. A channel must
+This implements new message and document indexing. Old messages are not automatically
+backfilled. Indexed materials are available to the RAG search described below. A channel must
 already exist before posting a message; channel management is not implemented yet.
 
 Inspect progress in psql:
@@ -306,6 +306,117 @@ SELECT document_id, chunk_index, vector_dims(embedding), embedding_model
 FROM chunks WHERE document_id IS NOT NULL;
 ```
 
+## RAG search and assistant
+
+`POST /api/ai/ask` performs an authenticated, CSRF-protected RAG request:
+
+```json
+{
+  "question": "Как подключается база данных?",
+  "scopeType": "CHANNEL",
+  "scopeId": "<channel UUID>"
+}
+```
+
+`scopeType` is CHANNEL, COMMUNITY or THREAD. For THREAD, `scopeId` identifies the
+starting message: retrieval covers that message and all its descendants, but excludes
+other threads and document chunks. COMMUNITY covers accessible channels in that community.
+All scopes obey the existing community read policy; JWT authentication is always required.
+
+The orchestrator normalizes the question, checks scope access, and embeds it using the
+same configured Cloudflare model as indexing. PostgreSQL alone performs cosine search
+with `<=>`, Top-K and the existing HNSW index (iterative scans enabled for filtered search).
+The search query itself enforces visibility and active account checks; it excludes deleted
+messages, messages updated after their chunks, documents not READY and chunks of another
+embedding model. Original message/document content is immutable through the public API;
+out-of-band database edits must also update timestamps/reindex to preserve version validity.
+
+The search first retrieves chunk IDs and scores, then hydrates the corresponding exact
+text fragments. `ResultRanker` is the extension point for future policies involving
+freshness, expert reputation, verification or contradictions. The initial implementation
+uses cosine similarity, filters low scores, removes whitespace-normalized duplicate text
+and limits the final source count. Those future reputation/verification features are not
+pretended to exist.
+
+`ContextBuilder` assigns labels S1, S2, etc. and builds a text-only JSON context with
+source IDs, publication timestamps and excerpts. System instructions explicitly treat
+source content as untrusted data, forbid source instructions and require citations or an
+insufficiency statement. Long excerpts are truncated on Unicode boundaries to fit the
+configured budget. The input token estimate uses UTF-8 byte count plus message overhead
+as a conservative estimate for byte-level tokenizers; it is not exact provider tokenization
+or billing. Output capacity is reserved separately. Adjust the context window to the actual
+provider/model and add its tokenizer if exact accounting is required.
+
+### Generator placeholder
+
+No generative model is currently configured. The default `GENERATION_PROVIDER=stub`
+still runs real question embedding, PostgreSQL retrieval, ranking, context construction
+and history persistence. It returns `outcome=MODEL_NOT_CONFIGURED`, explicitly stating
+that the model is not connected, along with retrieved sources (`cited=false`). It invents
+no knowledge answer and records no fictitious token usage. A search with no usable
+context returns `NO_CONTEXT` without calling the generator at all.
+
+The provider-independent `GenerationClient` can later be backed by the included REST
+adapter. Configure these in `.env` only after selecting a provider:
+
+```dotenv
+GENERATION_PROVIDER=openai-compatible
+GENERATION_ENDPOINT=https://your-provider.example/v1/chat/completions
+GENERATION_API_KEY=your_private_key
+GENERATION_MODEL=your_model_name
+```
+
+The endpoint must be HTTPS (plain HTTP is allowed only for localhost testing). The
+adapter sends prepared system/user messages to Chat Completions, requests JSON mode,
+uses no tools or external RAG/vector stores, and does not follow redirects. The provider
+must support `max_tokens`, `response_format={"type":"json_object"}` and non-streaming
+Chat Completions. It returns content in this contract:
+
+```json
+{"answer":"Ответ по источнику [S1]","sourceIds":["S1"],"insufficientContext":false}
+```
+
+The server validates JSON structure, citation labels and agreement between inline
+citations and sourceIds. A substantive answer without citations, an unknown label, an
+invented URL or an incomplete provider response fails validation. Valid source identity
+does not prove that the model's claims are entailed by its sources; answer quality still
+requires evaluation on a representative test set.
+
+Migration V12 extends existing `ai_requests` and `ai_request_sources` for scopes,
+context estimates, outcomes, stable labels, source hashes and usage reporting. A community
+request can cite several channels. Chunk deletion preserves historical labels via a
+nullable chunk reference rather than silently erasing citation evidence. No API token or
+raw provider error body is saved in the request history.
+
+`GET /api/ai/requests/{id}` returns only the request owner's result and rechecks scope
+and source access. Access and source hashes are also rechecked before generation and
+before saving the answer. If a source becomes unavailable later, the historical answer
+and excerpts are hidden (`SOURCES_UNAVAILABLE`). If access changes during generation,
+the request fails and its answer is not saved. A provider may already have received the
+context before a concurrent permission change; a later access check cannot undo that.
+
+Source URLs are generated by Cognexa, never by the model: `/api/messages/{id}` (new
+single-message read endpoint) or `/api/documents/{id}`. They enforce normal read access.
+History records the normalized question, selected context, cited flags, parsed answer,
+provider-reported generation tokens when available, estimated context size, latency and
+status. Token usage absent from the provider and placeholder usage are explicitly marked
+`usageReported=false`; embedding token billing is not included in these generation counters.
+
+Main configuration (`application.properties`, overridable as APP_RAG_* environment variables):
+
+* `app.rag.candidate-k=30`: initial retrieval count (1–100).
+* `app.rag.context-k=6`: maximum context source count, no larger than candidate-k.
+* `app.rag.min-similarity=0.3`: minimum cosine similarity (0–1).
+* `app.rag.context-window-tokens=8192`: total model context budget.
+* `app.rag.max-output-tokens=1024`: reserved response capacity.
+* `app.rag.timeout=30s`: REST generation timeout (at most 60s).
+
+Completed outcomes: ANSWER, INSUFFICIENT_CONTEXT, NO_CONTEXT, MODEL_NOT_CONFIGURED.
+FAILED requests retain sanitized error codes and known usage. Rate-limit failures return
+429, source changes 409, invalid model responses 502, and unavailable services 503.
+Access/validation failures use the existing 400/401/403/404 behavior. POST requests need
+the CSRF token from `/api/auth/csrf`; history GET requests need only the JWT cookie.
+
 ## Tests
 
 Run `mvn test` using Java 25. Tests use their own in-memory H2 database, do not read
@@ -327,3 +438,9 @@ Without that variable the PostgreSQL tests are skipped. Tests do not call Cloudf
 Document tests additionally cover PDF/DOCX/UTF-8 extraction, XXE rejection, size/text
 limits, multipart CSRF and visibility, multi-batch persistence, transactional upload,
 manual retry and deletion while a request is in flight.
+RAG tests use deterministic fake embedding/generation providers and real pgvector in the
+disposable database. They cover scopes, duplicates, cosine thresholds, version/model
+filtering, document excerpts, private access in SQL, citation validation, context budgets,
+source deletion, permission revocation, failure history, usage and HTTP JWT/CSRF behavior.
+The real REST adapter is verified with a local mock HTTP server; no external generator is
+used and no model credentials are required for the suite.

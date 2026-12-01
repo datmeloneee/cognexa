@@ -92,6 +92,13 @@ public class MessageService {
                 .orElseThrow(ApiException::notFound);
     }
 
+    @Transactional(readOnly = true)
+    public MessageDto get(UUID userId,UUID messageId) {
+        MessageEntity message=findActive(messageId);
+        access.requireCanRead(userId,communityIdOf(message.getChannelId()));
+        return MessageDto.from(message);
+    }
+
     /** Сообщество определяем по каналу из БД, а не по данным клиента. */
     private UUID communityIdOf(UUID channelId) {
         return channels.findCommunityId(channelId).orElseThrow(ApiException::notFound);

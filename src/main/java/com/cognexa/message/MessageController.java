@@ -48,4 +48,9 @@ public class MessageController {
     public void delete(@PathVariable UUID messageId) {
         service.delete(currentUser.id(), messageId);
     }
+
+    @GetMapping("/messages/{messageId}")
+    public MessageDto get(@PathVariable UUID messageId) {
+        return service.get(currentUser.id(),messageId);
+    }
 }
