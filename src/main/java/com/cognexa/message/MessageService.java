@@ -5,6 +5,8 @@ import com.cognexa.embedding.EmbeddingJobs;
 import com.cognexa.dataaccess.entity.MessageEntity;
 import com.cognexa.dataaccess.repository.ChannelRepository;
 import com.cognexa.dataaccess.repository.MessageRepository;
+import com.cognexa.dataaccess.repository.UserRepository;
+import com.cognexa.dataaccess.entity.UserEntity;
 import com.cognexa.message.dto.MessageDto;
 import com.cognexa.message.dto.MessagePageDto;
 import com.cognexa.message.dto.PostMessageRequest;
@@ -26,12 +28,14 @@ public class MessageService {
     private final ChannelRepository channels;
     private final AccessService access;
     private final EmbeddingJobs embeddingJobs;
+    private final UserRepository users;
 
-    public MessageService(MessageRepository messages, ChannelRepository channels, AccessService access, EmbeddingJobs embeddingJobs) {
+    public MessageService(MessageRepository messages, ChannelRepository channels, AccessService access, EmbeddingJobs embeddingJobs,UserRepository users) {
         this.messages = messages;
         this.channels = channels;
         this.access = access;
         this.embeddingJobs = embeddingJobs;
+        this.users=users;
     }
 
     @Transactional
@@ -50,7 +54,7 @@ public class MessageService {
 
         MessageEntity saved = messages.saveAndFlush(new MessageEntity(channelId, userId, request.content().strip(), replyToId));
         embeddingJobs.enqueue(saved.getId());
-        return MessageDto.from(saved);
+        return MessageDto.from(saved,users.findById(userId).map(UserEntity::getUsername).orElse(null));
     }
 
     /** Порция сообщений от новых к старым. before: id последнего уже полученного сообщения. */
@@ -71,7 +75,9 @@ public class MessageService {
         }
 
         boolean hasMore = rows.size() > size;
-        List<MessageDto> items = rows.stream().limit(size).map(MessageDto::from).toList();
+        var names=users.findAllById(rows.stream().map(MessageEntity::getAuthorId).distinct().toList()).stream()
+                .collect(java.util.stream.Collectors.toMap(UserEntity::getId,UserEntity::getUsername));
+        List<MessageDto> items = rows.stream().limit(size).map(m->MessageDto.from(m,names.get(m.getAuthorId()))).toList();
         UUID nextCursor = hasMore ? items.getLast().id() : null;
         return new MessagePageDto(items, nextCursor);
     }
@@ -96,7 +102,7 @@ public class MessageService {
     public MessageDto get(UUID userId,UUID messageId) {
         MessageEntity message=findActive(messageId);
         access.requireCanRead(userId,communityIdOf(message.getChannelId()));
-        return MessageDto.from(message);
+        return MessageDto.from(message,users.findById(message.getAuthorId()).map(UserEntity::getUsername).orElse(null));
     }
 
     /** Сообщество определяем по каналу из БД, а не по данным клиента. */

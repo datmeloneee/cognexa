@@ -63,7 +63,9 @@ public class CommunityService {
     public PageDto<MemberDto> members(UUID actor, UUID id, int page, int size) {
         access.requireMember(actor, id);
         var result = members.findByIdCommunityIdOrderByJoinedAtAscIdUserIdAsc(id, paging(page, size));
-        return new PageDto<>(result.map(MemberDto::from).getContent(), page, result.hasNext());
+        var names=users.findAllById(result.stream().map(m->m.getId().getUserId()).toList()).stream()
+                .collect(java.util.stream.Collectors.toMap(UserEntity::getId,UserEntity::getUsername));
+        return new PageDto<>(result.map(m->MemberDto.from(m,names.get(m.getId().getUserId()))).getContent(), page, result.hasNext());
     }
 
     @Transactional
@@ -90,6 +92,14 @@ public class CommunityService {
         var key = new CommunityMemberId(id, body.userId());
         if (members.existsById(key)) throw ApiException.conflict("User is already a member");
         return MemberDto.from(members.save(new CommunityMemberEntity(key, body.role())));
+    }
+
+    @Transactional
+    public MemberDto addByEmail(UUID actor,UUID id,AddByEmail body) {
+        lock(id);
+        access.requireCanManageMember(actor,id,null,body.role());
+        var user=users.findByEmailIgnoreCase(body.email().strip()).filter(UserEntity::isActive).orElseThrow(ApiException::notFound);
+        return addMember(actor,id,new AddMember(user.getId(),body.role()));
     }
 
     @Transactional

@@ -100,6 +100,7 @@ public class SecurityConfiguration {
                         }))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/logout").permitAll()
                         .anyRequest().authenticated())
@@ -110,7 +111,8 @@ public class SecurityConfiguration {
                         // Public auth routes remain usable even with an expired cookie.
                         .bearerTokenResolver(request -> {
                             if (Set.of("/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/auth/csrf")
-                                    .contains(request.getRequestURI().substring(request.getContextPath().length()))) {
+                                    .contains(request.getRequestURI().substring(request.getContextPath().length()))
+                                    || !request.getRequestURI().substring(request.getContextPath().length()).startsWith("/api/")) {
                                 return null;
                             }
                             if (request.getCookies() == null) return null;

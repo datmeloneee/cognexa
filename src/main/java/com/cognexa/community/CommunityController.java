@@ -78,6 +78,12 @@ public class CommunityController {
         return service.addMember(current.id(), id, body);
     }
 
+    @PostMapping("/{id}/members/by-email")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MemberDto addByEmail(@PathVariable UUID id,@Valid @RequestBody AddByEmail body) {
+        return service.addByEmail(current.id(),id,body);
+    }
+
     @PatchMapping("/{id}/members/{userId}")
     public MemberDto role(@PathVariable UUID id, @PathVariable UUID userId, @Valid @RequestBody AssignRole body) {
         return service.changeRole(current.id(), id, userId, body);

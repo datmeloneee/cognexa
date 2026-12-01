@@ -38,4 +38,12 @@ public class ChannelEntity {
     protected ChannelEntity() {
     }
 
+    public ChannelEntity(UUID communityId,UUID creator,String name,String description) {
+        this.communityId=communityId; this.createdBy=creator; this.createdAt=Instant.now(); update(name,description);
+    }
+
+    public void update(String name,String description) {
+        this.name=name.strip(); this.description=description==null?null:description.strip();
+    }
+
 }

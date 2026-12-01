@@ -80,7 +80,9 @@ class RagPostgresTests {
         UUID other=addChannel(community);
         chunk(message(channel,"first source",null),"first source",0);
         chunk(message(other,"second source",null),"second source",0);
-        chunk(message(other,"first source",null),"first source",0);
+        UUID duplicate=chunk(message(other,"first source",null),"first source",0);
+        // Make the duplicate less relevant so tie-breaking by random UUID cannot change channel coverage.
+        jdbc.update("UPDATE chunks SET embedding=CAST(? AS vector) WHERE id=?","[0.8,0.6,"+"0,".repeat(1021)+"0]",duplicate);
         var result=service.ask(user,ask(ScopeType.COMMUNITY,community));
         assertThat(result.sources()).hasSize(2);
         assertThat(jdbc.queryForObject("SELECT channel_id IS NULL FROM ai_requests WHERE id=?",Boolean.class,result.id())).isTrue();

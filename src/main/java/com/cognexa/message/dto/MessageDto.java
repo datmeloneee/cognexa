@@ -12,10 +12,15 @@ public record MessageDto(
         String content,
         UUID replyToId,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        String authorUsername) {
 
     public static MessageDto from(MessageEntity m) {
+        return from(m,null);
+    }
+
+    public static MessageDto from(MessageEntity m,String username) {
         return new MessageDto(m.getId(), m.getChannelId(), m.getAuthorId(), m.getContent(),
-                m.getReplyToId(), m.getCreatedAt(), m.getUpdatedAt());
+                m.getReplyToId(), m.getCreatedAt(), m.getUpdatedAt(), username);
     }
 }

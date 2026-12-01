@@ -1,6 +1,7 @@
 # Cognexa
 
-Java 25 / Spring Boot API for channel messages, backed by PostgreSQL 18 and pgvector.
+Java 25 / Spring Boot application with a Russian-language web interface for communities,
+messages, documents and knowledge search, backed by PostgreSQL 18 and pgvector.
 
 ## Local setup
 
@@ -30,6 +31,35 @@ Java 25 / Spring Boot API for channel messages, backed by PostgreSQL 18 and pgve
    changed by editing `.env`.
 5. Run `CognexaApplication` with Java 25, with the project root as the working directory,
    or run `mvn spring-boot:run`. The API listens on port 8080.
+
+## Web interface
+
+Open `http://localhost:8080` after starting the application. The interface is served by
+Spring Boot; a separate frontend server, npm installation and build step are not required.
+Create an account or sign in with an existing one.
+
+The interface includes community and channel management, membership and role management,
+message history and replies, document upload/download and processing statuses, and an
+optional AI search panel with channel, thread and community scopes. Managers can add
+already registered users by email. Controls follow the current user's permissions.
+Destructive actions require confirmation in the interface. Messages cannot be edited.
+
+Navigation collapses on smaller screens. The interface supports keyboard navigation,
+Ctrl/Cmd+K for knowledge search, and Enter to send (Shift+Enter inserts a new line).
+Message drafts remain in memory while switching channels and are cleared on sign-out.
+Messages and document statuses are refreshed every eight seconds while the page is visible.
+
+Requests use same-origin HttpOnly JWT cookies and CSRF tokens. No access token is read
+by frontend JavaScript or stored in browser storage. Only the HTML and static assets are
+public; API access still requires authentication. When the generator is configured as
+`stub`, the search panel explicitly states that answer generation is unavailable and
+shows retrieved sources when present.
+
+Client request/security checks can be run with Node.js 22 or newer:
+
+```sh
+node --test frontend-tests/*.test.mjs
+```
 
 ## Authentication
 
@@ -124,8 +154,18 @@ and moderation checks continue to apply:
 * `DELETE /api/messages/{messageId}`: soft-delete a message as its author or a moderator.
 
 Users, communities, memberships and channels must exist before posting a message.
-Communities and memberships can be managed through the API below. Channel management
-is not implemented yet.
+Communities, memberships and channels can be managed through the web interface or API.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/communities/{id}/channels?page=0&size=50` | List readable channels, up to 100 per page |
+| POST | `/api/communities/{id}/channels` | Create channel as OWNER or ADMIN |
+| PUT | `/api/channels/{id}` | Update channel as OWNER or ADMIN |
+| DELETE | `/api/channels/{id}` | Delete channel and dependent data as OWNER or ADMIN |
+
+Channel write bodies contain `name` (required, at most 100 characters) and optional
+`description` (at most 5000 characters). Names are unique within a community.
+Message responses include `authorUsername`; membership lists include `username`.
 
 ## Communities and access control
 
@@ -169,6 +209,7 @@ for operations that require membership. Lists contain at most 100 items per page
 | POST | `/api/communities/{id}/join` | Join PUBLIC community; repeated join preserves role |
 | POST | `/api/communities/{id}/leave` | Leave; OWNER receives 409 |
 | POST | `/api/communities/{id}/members` | Add existing active user with a permitted role |
+| POST | `/api/communities/{id}/members/by-email` | Add existing active user by email; body: `email`, `role` |
 | PATCH | `/api/communities/{id}/members/{userId}` | Change membership role |
 | DELETE | `/api/communities/{id}/members/{userId}` | Remove membership |
 | POST | `/api/communities/{id}/ownership` | Transfer ownership |

@@ -17,6 +17,7 @@ public final class CommunityDtos {
     public record AssignRole(@NotNull CommunityRole role) {}
 
     public record AddMember(@NotNull UUID userId, @NotNull CommunityRole role) {}
+    public record AddByEmail(@NotBlank @Email @Size(max=255) String email,@NotNull CommunityRole role) {}
 
     public record TransferOwnership(@NotNull UUID userId) {}
 
@@ -28,9 +29,12 @@ public final class CommunityDtos {
         }
     }
 
-    public record MemberDto(UUID userId, CommunityRole role, Instant joinedAt) {
+    public record MemberDto(UUID userId, CommunityRole role, Instant joinedAt,String username) {
         public static MemberDto from(CommunityMemberEntity member) {
-            return new MemberDto(member.getId().getUserId(), member.getRole(), member.getJoinedAt());
+            return new MemberDto(member.getId().getUserId(), member.getRole(), member.getJoinedAt(),null);
+        }
+        public static MemberDto from(CommunityMemberEntity member,String name) {
+            return new MemberDto(member.getId().getUserId(),member.getRole(),member.getJoinedAt(),name);
         }
     }
 

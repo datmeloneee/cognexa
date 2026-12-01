@@ -38,12 +38,44 @@ class CommunityIntegrationTests {
     @Autowired UserRepository users;
     @Autowired JwtTokenService tokens;
     @Autowired MockMvc mvc;
+    @Autowired com.cognexa.channel.ChannelService channelService;
     private UUID owner;
     private UUID admin;
     private UUID moderator;
     private UUID member;
     private UUID outsider;
     private UUID id;
+
+    @Test void channelsCanBeManagedByOwnersAndAdminsAndReadByPublicVisitors() {
+        var channel=channelService.create(owner,id,new com.cognexa.channel.ChannelController.WriteChannel("general","Общий канал"));
+        assertThat(channelService.list(outsider,id,0,50).items()).hasSize(1);
+        denied(403,()->channelService.create(member,id,new com.cognexa.channel.ChannelController.WriteChannel("forbidden",null)));
+        channelService.update(admin,channel.id(),new com.cognexa.channel.ChannelController.WriteChannel("renamed","Новая тема"));
+        assertThat(channelService.list(owner,id,0,50).items().getFirst().name()).isEqualTo("renamed");
+        denied(403,()->channelService.delete(moderator,channel.id()));
+        channelService.delete(owner,channel.id());
+        assertThat(channelService.list(owner,id,0,50).items()).isEmpty();
+    }
+
+    @Test void privateChannelMetadataAndAddingMembersByEmailFollowPermissions() {
+        service.update(owner,id,write(PRIVATE));
+        denied(404,()->channelService.list(outsider,id,0,50));
+        var email=users.findById(outsider).orElseThrow().getEmail();
+        denied(403,()->service.addByEmail(member,id,new AddByEmail(email,MEMBER)));
+        service.addByEmail(admin,id,new AddByEmail(email,MEMBER));
+        assertThat(service.members(owner,id,0,100).items()).anySatisfy(m->{
+            assertThat(m.userId()).isEqualTo(outsider); assertThat(m.username()).isEqualTo("outsider");
+        });
+        assertThat(channelService.list(outsider,id,0,50).items()).isEmpty();
+    }
+
+    @Test void frontendAssetsArePublicEvenWithAnExpiredAuthCookie() throws Exception {
+        mvc.perform(get("/")).andExpect(status().isOk());
+        mvc.perform(get("/assets/app.js").cookie(new Cookie(AuthCookies.ACCESS_TOKEN,"expired")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/communities").cookie(new Cookie(AuthCookies.ACCESS_TOKEN,"expired")))
+                .andExpect(status().isUnauthorized());
+    }
 
     @BeforeEach
     void setup() {
