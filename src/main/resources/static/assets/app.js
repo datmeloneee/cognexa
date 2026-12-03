@@ -1,5 +1,5 @@
 import { api, ApiError } from './api.js';
-import { escape as e, icon, avatar, roleName, date, time, bytes, toast, empty, loading, modal, confirmAction } from './ui.js';
+import { escape as e, icon, avatar, roleName, date, bytes, toast, empty, loading, modal, confirmAction } from './ui.js';
 
 const app = document.querySelector('#app');
 const state = { user: null, communities: [], community: null, channels: [], channel: null, permissions: null,
@@ -20,7 +20,7 @@ function showAuth(message = '') {
   state.assistant = false; state.reply = null;
   authVisible = true; $('#dialog').close();
   app.innerHTML = `<main id="main" class="auth-layout">
-    <section class="auth-story"><div class="brand"><span class="brand-mark">c</span>Cognexa</div>
+    <section class="auth-story"><div class="brand"><span class="brand-mark">v</span><span>Verimenta<span class="brand-dot">.</span></span></div>
       <div class="story-content"><div class="eyebrow">Думайте вместе. Находите быстрее.</div><h1>Хорошие идеи<br>не должны теряться<br>в переписке.</h1>
       <p>Обсуждения, документы и знания команды — в одном спокойном пространстве.</p>
       <div class="story-card"><span>${icon('book')} Знания, к которым легко вернуться</span><p>Сохраняйте контекст обсуждений, делитесь материалами и находите нужное по смыслу.</p><small>Сообщества · Документы · Интеллектуальный поиск</small></div></div>
@@ -30,7 +30,7 @@ function showAuth(message = '') {
     <form id="auth-form">${state.authMode === 'register' ? '<label class="field"><span>Имя пользователя</span><input name="username" autocomplete="username" minlength="3" maxlength="50" pattern="[A-Za-z0-9_]{3,50}" placeholder="Например, alex" required><small>Латинские буквы, цифры и подчёркивание. От 3 символов.</small></label>' : ''}
       <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="255" required></label>
       <label class="field"><span>Пароль</span><input name="password" type="password" autocomplete="${state.authMode === 'login' ? 'current-password' : 'new-password'}" ${state.authMode === 'register' ? 'minlength="12"' : ''} maxlength="72" placeholder="${state.authMode === 'register' ? 'Не менее 12 символов' : 'Ваш пароль'}" required>${state.authMode === 'register' ? '<small>До 72 байт: для кириллицы и эмодзи предел может быть меньше 72 символов.</small>' : ''}</label>
-      <p class="form-error" id="auth-error" role="alert" ${message ? '' : 'hidden'}>${e(message)}</p><button class="button full" type="submit">${state.authMode === 'login' ? 'Войти в Cognexa' : 'Создать аккаунт'}</button>
+      <p class="form-error" id="auth-error" role="alert" ${message ? '' : 'hidden'}>${e(message)}</p><button class="button full" type="submit">${state.authMode === 'login' ? 'Войти в Verimenta' : 'Создать аккаунт'}</button>
     </form><p class="auth-note">Закрытые сообщества видны только их участникам.</p></div></section></main>`;
   $('#auth-form').onsubmit = async event => {
     event.preventDefault(); const button = event.submitter; const errorNode = $('#auth-error');
@@ -49,27 +49,27 @@ function showAuth(message = '') {
 
 function renderShell() {
   app.innerHTML = `<div class="workspace"><button class="sidebar-backdrop" data-action="close-nav" aria-label="Закрыть навигацию"></button><aside class="sidebar" aria-label="Сообщества и каналы" id="sidebar"></aside>
-    <div class="shell"><header class="topbar"><button class="icon-button mobile-menu" data-action="toggle-nav" aria-label="Открыть навигацию" aria-expanded="false">${icon('menu')}</button><div class="breadcrumbs" id="breadcrumbs"></div><div class="topbar-actions">${actionButton('members', 'people', 'Участники сообщества')}<button class="button secondary" data-action="toggle-ai" aria-label="Спросить Cognexa" aria-controls="assistant" aria-expanded="false">${icon('sparkle')}<span class="assistant-label">Спросить Cognexa</span></button></div></header>
+    <div class="shell"><header class="topbar"><button class="icon-button mobile-menu" data-action="toggle-nav" aria-label="Открыть навигацию" aria-expanded="false">${icon('menu')}</button><div class="topbar-caption">Пространство для общих знаний</div><div class="topbar-actions">${actionButton('members', 'people', 'Участники сообщества')}<button class="button secondary" data-action="toggle-ai" aria-label="Спросить Verimenta" aria-controls="assistant" aria-expanded="false">${icon('sparkle')}<span class="assistant-label">Поиск по знаниям</span></button><button class="topbar-user" data-action="profile" aria-label="Ваш аккаунт"><span>${e(state.user.username)}</span>${avatar(state.user.username)}</button></div></header>
     <div class="workspace-content"><main id="main" class="main" tabindex="-1"></main><aside id="assistant" class="assistant" aria-label="ИИ-поиск по материалам" hidden></aside></div></div></div>`;
   renderSidebar(); renderHeader(); renderMain(); renderAssistant();
 }
 
 function renderSidebar() {
   if (!state.user || !$('#sidebar')) return;
-  $('#sidebar').innerHTML = `<div class="brand"><span class="brand-mark">c</span>Cognexa</div>
+  $('#sidebar').innerHTML = `<div class="brand"><span class="brand-mark">v</span><span>Verimenta<span class="brand-dot">.</span></span></div>
+    <div class="workspace-identity"><span class="workspace-monogram">V</span><div><strong>Ваше пространство</strong><p>Думать. Обсуждать.<br>Создавать.</p></div></div>
     <button class="workspace-search" data-action="search">${icon('search')}<span>Поиск по знаниям</span><kbd>⌘ K</kbd></button>
-    <div class="sidebar-label"><span class="eyebrow">Сообщества</span>${actionButton('new-community', 'plus', 'Создать сообщество')}</div>
+    <div class="sidebar-label"><span class="eyebrow">Рабочее пространство</span>${actionButton('new-community', 'plus', 'Создать сообщество')}</div>
     <div class="sidebar-scroll"><nav class="community-list" aria-label="Ваши сообщества">${state.communities.map(c => `<div><button class="community-link ${c.id === state.community?.id ? 'active' : ''}" data-action="select-community" data-id="${e(c.id)}" ${c.id === state.community?.id ? 'aria-current="true"' : ''}><span class="community-icon">${e(c.name.slice(0, 1).toUpperCase())}</span><span class="truncate">${e(c.name)}</span>${c.visibility === 'PRIVATE' ? icon('lock') : ''}</button>
       ${c.id === state.community?.id ? `<div class="channels">${state.channels.map(ch => `<button class="channel-link ${ch.id === state.channel?.id ? 'active' : ''}" data-action="select-channel" data-id="${e(ch.id)}" ${ch.id === state.channel?.id ? 'aria-current="true"' : ''}>${icon('hash')}<span class="truncate">${e(ch.name)}</span></button>`).join('')}
       ${state.permissions?.canUpdateCommunity ? '<button class="channel-link" data-action="new-channel">' + icon('plus') + 'Создать канал</button>' : ''}${state.channels.length ? '' : '<p class="sidebar-hint">Каналов пока нет</p>'}</div>` : ''}</div>`).join('') || '<p class="sidebar-hint">Создайте сообщество, чтобы начать обсуждение.</p>'}</nav></div>
     <button class="channel-link" data-action="new-community">${icon('plus')}Новое сообщество</button>
-    <div class="sidebar-bottom"><div class="user-info">${avatar(state.user.username)}<div><strong>${e(state.user.username)}</strong><small>Личное пространство</small></div>${actionButton('profile', 'more', 'Ваш аккаунт')}</div></div>
-    <div class="sidebar-footer"><span>Пространство для ясности</span><span>© Cognexa</span></div>`;
+    <div class="sidebar-promo"><span class="promo-star">✦</span><h3>У каждой идеи<br>есть продолжение.</h3><p>Создайте сообщество и дайте знаниям вашей команды общий дом.</p><button data-action="new-community">Найти своё пространство ${icon("grid")}</button></div>
+    <div class="sidebar-bottom"><div class="user-info">${avatar(state.user.username)}<div><strong>${e(state.user.username)}</strong><small>${e(state.user.email)}</small></div>${actionButton('profile', 'more', 'Ваш аккаунт')}</div></div>
+    <button class="sidebar-logout" data-action="logout">${icon("logout")}Выйти из аккаунта</button>`;
 }
 
 function renderHeader() {
-  if (!$('#breadcrumbs')) return;
-  $('#breadcrumbs').innerHTML = `<span class="muted">Рабочее пространство</span>${state.community ? `<span class="divider">/</span><span>${e(state.community.name)}</span>` : ''}`;
   const memberButton = $('[data-action="members"]');
   if (memberButton) memberButton.hidden = !state.permissions?.role;
   const aiButton = $('[data-action="toggle-ai"]');
@@ -139,9 +139,9 @@ function renderMain() {
     return;
   }
   const channel = state.channel;
-  $('#main').innerHTML = `<div class="main-top"><div class="section-heading"><div><h1>${icon(channel ? 'hash' : 'people')}${e(channel?.name || state.community.name)}</h1><p>${e(channel?.description || state.community.description || 'Место для обсуждений, идей и полезных материалов.')}</p></div><div class="heading-actions">${state.permissions?.canUpdateCommunity ? actionButton('settings', 'settings', 'Настройки сообщества') : ''}${channel && state.permissions?.canUpdateCommunity ? actionButton('channel-settings', 'more', 'Настройки канала') : ''}</div></div>
-    ${channel ? `<nav class="tabs" aria-label="Материалы канала"><button class="tab ${state.tab === 'messages' ? 'active' : ''}" data-action="tab-messages" aria-pressed="${state.tab === 'messages'}">${icon('chat')}Обсуждение</button><button class="tab ${state.tab === 'documents' ? 'active' : ''}" data-action="tab-documents" aria-pressed="${state.tab === 'documents'}">${icon('file')}Документы${state.documents.length ? `<span class="count">${state.documents.length}${state.moreDocuments ? '+' : ''}</span>` : ''}</button></nav>` : ''}</div>
-    <div class="view" id="view">${state.loading ? loading() : ''}</div>${channel && state.tab === 'messages' ? '<div class="composer-wrap" id="composer-wrap"></div>' : ''}`;
+  $('#main').innerHTML = `<div class="main-top"><nav class="breadcrumbs" aria-label="Путь к каналу"><span>Сообщества</span><span class="divider">›</span><span>${e(state.community.name)}</span>${channel ? `<span class="divider">›</span><span>${e(channel.name)}</span>` : ''}</nav><div class="eyebrow">Есть что обсудить</div><div class="section-heading"><div><h1>${e(channel?.name || state.community.name)}</h1><p>${e(channel?.description || state.community.description || 'Место для обсуждений, идей и полезных материалов.')}</p></div><div class="heading-actions">${channel ? `<button class="button secondary" data-action="reload-channel">${icon('refresh')}<span>Обновить</span></button>` : ''}${state.permissions?.canUpdateCommunity ? actionButton('settings', 'settings', 'Настройки сообщества') : ''}${channel && state.permissions?.canUpdateCommunity ? actionButton('channel-settings', 'more', 'Настройки канала') : ''}</div></div></div>
+    <div class="discussion-layout"><section class="discussion-card" aria-label="Материалы сообщества">${channel ? `<nav class="tabs" aria-label="Материалы канала"><button class="tab ${state.tab === 'messages' ? 'active' : ''}" data-action="tab-messages" aria-pressed="${state.tab === 'messages'}">${icon('chat')}Сообщения <span class="count" id="message-count">${state.messages.length}${state.cursor ? '+' : ''}</span></button><button class="tab ${state.tab === 'documents' ? 'active' : ''}" data-action="tab-documents" aria-pressed="${state.tab === 'documents'}">${icon('file')}Документы${state.documents.length ? `<span class="count">${state.documents.length}${state.moreDocuments ? '+' : ''}</span>` : ''}</button><span class="publication-order">В порядке публикации</span></nav>` : ''}
+    <div class="view" id="view">${state.loading ? loading() : ''}</div>${channel && state.tab === 'messages' ? '<div class="composer-wrap" id="composer-wrap"></div>' : ''}</section><aside class="conversation-guide"><span class="guide-symbol">${icon('chat')}</span><h2>Разговор со смыслом</h2><p>Добавьте контекст к вопросу, поделитесь опытом и помогите другим увидеть вашу точку зрения.</p><div class="guide-section"><h3>Одна мысль — одно сообщение</h3><p>Так проще читать историю и продолжать обсуждение.</p></div><div class="guide-permission">${icon('people')}<p>Публиковать сообщения могут участники сообщества.</p></div></aside></div>`;
   if (!state.loading) {
     if (!channel) $('#view').innerHTML = empty('Начните с первого канала', state.permissions?.canUpdateCommunity ? 'Создайте канал под тему, проект или общий разговор.' : 'В этом сообществе ещё нет каналов. Их может создать владелец или администратор.', state.permissions?.canUpdateCommunity ? '<button class="button" data-action="new-channel">' + icon('plus') + 'Создать канал</button>' : '', 'hash');
     else if (state.tab === 'messages') renderFeed();
@@ -153,14 +153,12 @@ function renderMain() {
 function renderFeed() {
   const view = $('#view'); if (!view || state.tab !== 'messages') return;
   const ordered = [...state.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : 1));
-  let lastDate = '';
+  if ($('#message-count')) $('#message-count').textContent = `${state.messages.length}${state.cursor ? '+' : ''}`;
   view.innerHTML = `<div class="feed">${state.cursor ? '<div class="load-more"><button class="button ghost" data-action="older">Показать предыдущие сообщения</button></div>' : ''}
-    <div class="feed-intro"><span class="intro-symbol">${icon('book')}</span><div><strong>Хорошему обсуждению нужен контекст</strong><p>Делитесь идеями и материалами. Найти их позже поможет поиск по знаниям.</p></div>${actionButton('search', 'sparkle', 'Открыть поиск по знаниям')}</div>
     ${ordered.map(m => {
-      const day = date(m.createdAt); const divider = day !== lastDate ? `<div class="date-divider">${e(day)}</div>` : ''; lastDate = day;
       const name = m.authorUsername || memberName(m.authorId); const parent = state.messages.find(p => p.id === m.replyToId);
       const canDelete = state.permissions?.role && (m.authorId === state.user.id || state.permissions.canModerateMessages);
-      return `${divider}<article class="message" id="message-${e(m.id)}">${avatar(name)}<div class="message-body"><div class="message-meta"><strong>${e(name)}</strong>${m.authorId === state.user.id ? '<span class="muted small">вы</span>' : ''}<time datetime="${e(m.createdAt)}">${e(time(m.createdAt))}</time></div>
+      return `<article class="message" id="message-${e(m.id)}">${avatar(name)}<div class="message-body"><div class="message-meta"><strong>${e(name)}</strong>${m.authorId === state.user.id ? '<span class="muted small">вы</span>' : ''}<time datetime="${e(m.createdAt)}">${e(new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(m.createdAt)))}</time></div>
         ${m.replyToId ? `<div class="reply-preview">${icon('reply')}<button data-action="open-message" data-id="${e(m.replyToId)}">${e(parent?.content.slice(0, 100) || 'Ответ на сообщение')}</button></div>` : ''}
         <p class="message-content">${e(m.content)}</p></div><div class="message-actions">${state.permissions?.canPostMessages ? actionButton('reply', 'reply', 'Ответить', `data-id="${e(m.id)}"`) : ''}${actionButton('search-thread', 'sparkle', 'Найти в этой ветке', `data-id="${e(m.id)}"`)}${canDelete ? actionButton('delete-message', 'trash', 'Удалить сообщение', `data-id="${e(m.id)}"`) : ''}</div></article>`;
     }).join('') || empty('Пока здесь тихо', state.permissions?.canPostMessages ? 'Напишите первое сообщение, задайте вопрос или поделитесь идеей.' : 'Сообщения появятся здесь. Чтобы участвовать, вступите в сообщество.', '', 'chat')}</div>`;
@@ -172,12 +170,12 @@ function renderComposer() {
   if (!state.permissions?.canPostMessages) {
     wrap.innerHTML = `<div class="join-banner"><div><strong>Присоединяйтесь к обсуждению</strong><p>Вступите в сообщество, чтобы писать сообщения и загружать файлы.</p></div><button class="button" data-action="join">Вступить</button></div>`; return;
   }
-  wrap.innerHTML = `<form class="composer" id="message-form">${state.reply ? `<div class="reply-banner">${icon('reply')}<span>Ответ ${e(state.reply.authorUsername || memberName(state.reply.authorId))}: ${e(state.reply.content.slice(0, 60))}</span>${actionButton('cancel-reply', 'close', 'Отменить ответ')}</div>` : ''}
-    <label class="sr-only" for="message-input">Сообщение в канале</label><textarea id="message-input" name="content" maxlength="10000" rows="1" placeholder="Написать в #${e(state.channel.name)}…" required>${e(state.drafts.get(state.channel.id) || '')}</textarea>
-    <div class="composer-bottom"><span>Enter — отправить · Shift + Enter — новая строка</span><button type="submit" class="button">Отправить ${icon('send')}</button></div></form>`;
+  wrap.innerHTML = `<form class="composer" id="message-form"><p class="composer-prompt">Ваша мысль может стать началом чего-то большего</p>${state.reply ? `<div class="reply-banner">${icon('reply')}<span>Ответ ${e(state.reply.authorUsername || memberName(state.reply.authorId))}: ${e(state.reply.content.slice(0, 60))}</span>${actionButton('cancel-reply', 'close', 'Отменить ответ')}</div>` : ''}
+    <label class="sr-only" for="message-input">Сообщение в канале</label><textarea id="message-input" name="content" maxlength="10000" rows="4" placeholder="Напишите сообщение…" required>${e(state.drafts.get(state.channel.id) || '')}</textarea>
+    <div class="composer-bottom"><span class="composer-shortcut"><kbd>⌘ / Ctrl</kbd> + <kbd>Enter</kbd><span id="message-length">${(state.drafts.get(state.channel.id) || '').length} / 10 000</span></span><button type="submit" class="button" ${state.drafts.get(state.channel.id)?.trim() ? '' : 'disabled'}>${icon('send')}Отправить</button></div></form>`;
   const input = $('#message-input');
-  input.oninput = () => { state.drafts.set(state.channel.id, input.value); input.style.height = '42px'; input.style.height = `${Math.min(140, input.scrollHeight)}px`; };
-  input.onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('#message-form').requestSubmit(); } };
+  input.oninput = () => { state.drafts.set(state.channel.id, input.value); $('#message-length').textContent = `${input.value.length} / 10 000`; $('#message-form button[type="submit"]').disabled = !input.value.trim(); };
+  input.onkeydown = event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); $('#message-form').requestSubmit(); } };
   $('#message-form').onsubmit = sendMessage;
 }
 
@@ -248,7 +246,7 @@ function renderAssistant() {
   const panel = $('#assistant'); if (!panel) return;
   panel.hidden = !state.assistant; renderHeader(); if (!state.assistant) return;
   const question = state.aiDraft;
-  panel.innerHTML = `<div class="assistant-head"><div><div class="assistant-title">${icon('sparkle')}Cognexa</div><p>Поиск по материалам вашего пространства</p></div>${actionButton('close-ai', 'close', 'Закрыть ИИ-поиск')}</div>
+  panel.innerHTML = `<div class="assistant-head"><div><div class="assistant-title">${icon('sparkle')}Verimenta</div><p>Поиск по материалам вашего пространства</p></div>${actionButton('close-ai', 'close', 'Закрыть ИИ-поиск')}</div>
     <div class="assistant-scope"><label for="ai-scope">Где искать</label><select id="ai-scope">${state.channel ? `<option value="CHANNEL" ${state.aiScope === 'CHANNEL' ? 'selected' : ''}>В канале #${e(state.channel.name)}</option>` : ''}<option value="COMMUNITY" ${state.aiScope === 'COMMUNITY' ? 'selected' : ''}>Во всём сообществе</option>${state.aiScope === 'THREAD' && state.threadId ? '<option value="THREAD" selected>В выбранной ветке</option>' : ''}</select></div>
     <div class="assistant-body" id="ai-body">${renderAiResult()}</div>
     <div class="assistant-composer"><form id="ai-form"><label class="sr-only" for="ai-input">Вопрос по материалам</label><textarea id="ai-input" maxlength="2000" placeholder="Что хотите найти?" required ${state.aiBusy ? 'disabled' : ''}>${e(question)}</textarea><div class="composer-bottom"><span>Только доступные вам материалы</span><button class="icon-button" aria-label="Найти ответ" type="submit" ${state.aiBusy || !state.community ? 'disabled' : ''}>${state.aiBusy ? '<span class="spinner"></span>' : icon('send')}</button></div></form><p class="assistant-note">Ответы стоит сверять с источниками.</p></div>`;
@@ -292,7 +290,7 @@ function openAssistant() { if (!state.community) return; state.assistant = true;
 
 function communityForm(edit = false) {
   const community = state.community; const id = community?.id;
-  modal(edit ? 'Настройки сообщества' : 'Новое сообщество', `<label class="field"><span>Название</span><input name="name" maxlength="100" value="${e(edit ? community.name : '')}" placeholder="Например, продуктовая команда" required></label><label class="field"><span>О чём ваше сообщество</span><textarea name="description" maxlength="5000" placeholder="Коротко о темах и целях">${e(edit ? community.description : '')}</textarea></label><label class="field"><span>Кто может видеть материалы</span><select name="visibility"><option value="PUBLIC" ${!edit || community.visibility === 'PUBLIC' ? 'selected' : ''}>Открытое — любой пользователь Cognexa</option><option value="PRIVATE" ${edit && community.visibility === 'PRIVATE' ? 'selected' : ''}>Закрытое — только участники</option></select><small>В открытое сообщество можно вступить самостоятельно. В закрытое участников добавляет администратор.</small></label>${submit(edit ? 'Сохранить изменения' : 'Создать сообщество')}${edit ? `<div class="settings-section"><h3>Участие и управление</h3>${state.permissions?.canTransferOwnership ? '<button type="button" class="button secondary" data-action="transfer">Передать владение</button>' : ''}${state.permissions?.canLeave ? '<button type="button" class="button secondary" data-action="leave">Выйти из сообщества</button>' : ''}${state.permissions?.canDeleteCommunity ? '<p class="form-hint">Удаление сообщества затронет все каналы, сообщения и документы.</p><button type="button" class="button danger" data-action="delete-community">Удалить сообщество</button>' : ''}</div>` : ''}`, async data => {
+  modal(edit ? 'Настройки сообщества' : 'Новое сообщество', `<label class="field"><span>Название</span><input name="name" maxlength="100" value="${e(edit ? community.name : '')}" placeholder="Например, продуктовая команда" required></label><label class="field"><span>О чём ваше сообщество</span><textarea name="description" maxlength="5000" placeholder="Коротко о темах и целях">${e(edit ? community.description : '')}</textarea></label><label class="field"><span>Кто может видеть материалы</span><select name="visibility"><option value="PUBLIC" ${!edit || community.visibility === 'PUBLIC' ? 'selected' : ''}>Открытое — любой пользователь Verimenta</option><option value="PRIVATE" ${edit && community.visibility === 'PRIVATE' ? 'selected' : ''}>Закрытое — только участники</option></select><small>В открытое сообщество можно вступить самостоятельно. В закрытое участников добавляет администратор.</small></label>${submit(edit ? 'Сохранить изменения' : 'Создать сообщество')}${edit ? `<div class="settings-section"><h3>Участие и управление</h3>${state.permissions?.canTransferOwnership ? '<button type="button" class="button secondary" data-action="transfer">Передать владение</button>' : ''}${state.permissions?.canLeave ? '<button type="button" class="button secondary" data-action="leave">Выйти из сообщества</button>' : ''}${state.permissions?.canDeleteCommunity ? '<p class="form-hint">Удаление сообщества затронет все каналы, сообщения и документы.</p><button type="button" class="button danger" data-action="delete-community">Удалить сообщество</button>' : ''}</div>` : ''}`, async data => {
     const result = await api(edit ? `/api/communities/${id}` : '/api/communities', { method: edit ? 'PUT' : 'POST', body: Object.fromEntries(data) });
     $('#dialog').close(); await loadCommunities(result.id); toast(edit ? 'Изменения сохранены' : 'Сообщество создано. Добавьте первый канал.');
   });
