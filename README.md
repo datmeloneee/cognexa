@@ -3,6 +3,13 @@
 Java 25 / Spring Boot application with a Russian-language web interface for communities,
 messages, documents and knowledge search, backed by PostgreSQL 18 and pgvector.
 
+## MVP deployment from a JAR
+
+See [the step-by-step guide in Russian](deploy/README.md) for free hosting options,
+building a Java 25 JAR, uploading it to a VPS, and running the application with
+PostgreSQL/pgvector using Docker Compose. Deployment files live in `deploy/`;
+the root Compose file remains the database configuration for local development.
+
 ## Local setup
 
 1. Copy `.env.example` to `.env` in the project root. Set the database credentials.
